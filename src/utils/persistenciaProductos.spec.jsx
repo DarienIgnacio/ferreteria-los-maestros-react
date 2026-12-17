@@ -39,7 +39,7 @@ describe("Pruebas Unitarias - Persistencia de Productos (100% Cobertura)", () =>
   });
 
   describe("guardarProductos", () => {
-    it("debe guardar un arreglo de productos correctamente en localStorage", () => {
+    it("debe guardar un arreglo de productos correctamente", () => {
       const productosMock = [{ codigo: "HERR-100", nombre: "Alicate", precio: 5000 }];
       guardarProductos(productosMock);
 

@@ -24,7 +24,7 @@ export default function FormularioProducto({
     if (productoEditando) {
       setFormulario({
         ...productoEditando,
-        categoriaId: productoEditando.categoria?.id || "",
+        categoriaId: productoEditando.categoriaId || productoEditando.categoria?.id || "",
       });
       setError("");
     } else {
@@ -65,7 +65,7 @@ export default function FormularioProducto({
       precio: Number(formulario.precio),
       stock: Number(formulario.stock),
       imagen: formulario.imagen,
-      categoria: { id: Number(formulario.categoriaId) },
+      categoriaId: Number(formulario.categoriaId),
     };
 
     onGuardar(payload);
