@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import { Container, Row, Col, Button, Spinner, Alert } from "react-bootstrap";
 import { Link } from "react-router-dom";
 import TarjetaProducto from "../components/TarjetaProducto";
-import { listarProductos } from "../services/tiendaService";
+import { listarProductos, listarCategorias } from "../services/tiendaService";
 
 export default function Inicio({ onAgregarCarrito }) {
   const [destacados, setDestacados] = useState([]);
@@ -12,10 +12,16 @@ export default function Inicio({ onAgregarCarrito }) {
   useEffect(() => {
     async function cargarDestacados() {
       try {
-        const data = await listarProductos();
+        const [data, catsData] = await Promise.all([
+          listarProductos(),
+          listarCategorias(),
+        ]);
         const normalizados = data.map((p) => ({
           ...p,
-          categoria: p.categoria?.nombre || "General",
+          categoria:
+            p.categoria?.nombre ||
+            catsData.find((c) => c.id === p.categoriaId)?.nombre ||
+            "General",
         }));
         // Muestra hasta los primeros 4 productos del backend como destacados
         setDestacados(normalizados.slice(0, 4));

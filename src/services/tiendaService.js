@@ -25,8 +25,14 @@ async function request(ruta, opciones = {}) {
   return response.status === 204 ? null : response.json();
 }
 
-// Categorías
+// Categorías (CRUD completo)
 export const listarCategorias = () => request("/categorias");
+export const crearCategoria = (datos) =>
+  request("/categorias", { method: "POST", body: JSON.stringify(datos) });
+export const actualizarCategoria = (id, datos) =>
+  request(`/categorias/${id}`, { method: "PUT", body: JSON.stringify(datos) });
+export const eliminarCategoria = (id) =>
+  request(`/categorias/${id}`, { method: "DELETE" });
 
 // Productos (CRUD)
 export const listarProductos = () => request("/productos");

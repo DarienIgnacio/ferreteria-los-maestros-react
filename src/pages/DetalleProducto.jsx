@@ -69,7 +69,11 @@ export default function DetalleProducto({ onAgregarCarrito, usuario }) {
 
             <Col md={7}>
               <div className="d-flex gap-2 align-items-center mb-2">
-                <Badge bg="secondary">{producto.categoria?.nombre || "General"}</Badge>
+                <Badge bg="secondary">
+                  {producto.categoria?.nombre ||
+                    categorias.find((c) => c.id === producto.categoriaId)?.nombre ||
+                    "General"}
+                </Badge>
                 <span className="text-muted small">Código: {producto.codigo}</span>
               </div>
 

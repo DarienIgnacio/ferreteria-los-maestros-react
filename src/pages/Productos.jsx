@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import { Container, Row, Col, Alert, Spinner } from "react-bootstrap";
 import TarjetaProducto from "../components/TarjetaProducto";
 import FiltrosCatalogo from "../components/FiltrosCatalogo";
-import { listarProductos } from "../services/tiendaService";
+import { listarProductos, listarCategorias } from "../services/tiendaService";
 
 function Productos({ onAgregarCarrito, usuario }) {
   const [productos, setProductos] = useState([]);
@@ -15,11 +15,17 @@ function Productos({ onAgregarCarrito, usuario }) {
     async function cargarCatalogo() {
       try {
         setError("");
-        const data = await listarProductos();
-        // Normalizamos categoria para mantener compatibilidad con TarjetaProducto y FiltrosCatalogo
+        const [data, catsData] = await Promise.all([
+          listarProductos(),
+          listarCategorias(),
+        ]);
+        // Normalizamos categoria cruzando categoriaId con catsData
         const normalizados = data.map((p) => ({
           ...p,
-          categoriaNombre: p.categoria?.nombre || "Sin categoría",
+          categoriaNombre:
+            p.categoria?.nombre ||
+            catsData.find((c) => c.id === p.categoriaId)?.nombre ||
+            "Sin categoría",
         }));
         setProductos(normalizados);
       } catch (err) {
