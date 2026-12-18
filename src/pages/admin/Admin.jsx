@@ -1,273 +1,264 @@
-import { useState } from "react";
-import { Container, Table, Button, Modal, Form, Badge, Row, Col, Card } from "react-bootstrap";
-import { obtenerProductos, guardarProductos } from "../../utils/persistenciaProductos";
-function Admin() {
-  const [productos, setProductos] = useState(obtenerProductos);
-  const [modalAbierto, setModalAbierto] = useState(false);
-  const [modoEdicion, setModoEdicion] = useState(false);
+import { useState, useEffect } from "react";
+import {
+  Container,
+  Alert,
+  Spinner,
+  Card,
+  Form,
+  Button,
+  Table,
+  Row,
+  Col,
+} from "react-bootstrap";
+import FormularioProducto from "../../components/FormularioProducto";
+import TablaInventario from "../../components/TablaInventario";
+import {
+  listarProductos,
+  listarCategorias,
+  crearProducto,
+  actualizarProducto,
+  eliminarProducto,
+  crearCategoria,
+  actualizarCategoria,
+  eliminarCategoria,
+} from "../../services/tiendaService";
 
-  // Formulario de Producto
-  const [form, setForm] = useState({
-    codigo: "",
-    nombre: "",
-    categoria: "Herramientas Manuales",
-    precio: "",
-    stock: "",
-    descripcion: "",
-    imagen: ""
-  });
+export default function Admin() {
+  const [productos, setProductos] = useState([]);
+  const [categorias, setCategorias] = useState([]);
+  const [productoEditando, setProductoEditando] = useState(null);
 
-  // Abrir Modal para Crear
-  const handleCrear = () => {
-    setModoEdicion(false);
-    setForm({
-      codigo: `HERR-${Math.floor(100 + Math.random() * 900)}`,
-      nombre: "",
-      categoria: "Herramientas Manuales",
-      precio: "",
-      stock: "",
-      descripcion: "",
-      imagen: ""
-    });
-    setModalAbierto(true);
+  // Estados para gestión de categorías
+  const [nombreCategoria, setNombreCategoria] = useState("");
+  const [categoriaEditando, setCategoriaEditando] = useState(null);
+
+  const [cargando, setCargando] = useState(true);
+  const [error, setError] = useState("");
+
+  const cargarDatos = async () => {
+    try {
+      setError("");
+      const [prodsData, catsData] = await Promise.all([
+        listarProductos(),
+        listarCategorias(),
+      ]);
+      setProductos(prodsData);
+      setCategorias(catsData);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setCargando(false);
+    }
   };
 
-  // Abrir Modal para Editar
-  const handleEditar = (prod) => {
-    setModoEdicion(true);
-    setForm({ ...prod });
-    setModalAbierto(true);
+  useEffect(() => {
+    cargarDatos();
+  }, []);
+
+  // --- Handlers de Productos ---
+  const handleGuardarProducto = async (payload) => {
+    try {
+      setError("");
+      if (productoEditando) {
+        await actualizarProducto(productoEditando.id, payload);
+        setProductoEditando(null);
+      } else {
+        await crearProducto(payload);
+      }
+      await cargarDatos();
+    } catch (err) {
+      setError(err.message);
+    }
   };
 
-  const handleCerrarModal = () => setModalAbierto(false);
+  const handleEliminarProducto = async (codigo) => {
+    const prod = productos.find((p) => p.codigo === codigo);
+    if (!prod) return;
 
-  // Manejar cambios en los campos de entrada
-  const handleChange = (e) => {
-    const { name, value } = e.target;
-    setForm({ ...form, [name]: value });
+    if (window.confirm(`¿Estás seguro de eliminar "${prod.nombre}" del inventario?`)) {
+      try {
+        setError("");
+        await eliminarProducto(prod.id);
+        await cargarDatos();
+      } catch (err) {
+        setError(err.message);
+      }
+    }
   };
 
-  // Guardar datos (Crear o Modificar)
-  const handleSubmit = (e) => {
+  // --- Handlers de Categorías ---
+  const handleGuardarCategoria = async (e) => {
     e.preventDefault();
-
-    if (!form.nombre || !form.precio || !form.stock) {
-      alert("Completa todos los campos obligatorios.");
+    if (!nombreCategoria.trim()) {
+      setError("El nombre de la categoría es obligatorio.");
       return;
     }
 
-    let listaActualizada = [];
-
-    if (modoEdicion) {
-      listaActualizada = productos.map((item) =>
-        item.codigo === form.codigo
-          ? { ...form, precio: Number(form.precio), stock: Number(form.stock) }
-          : item
-      );
-    } else {
-      const nuevo = {
-        ...form,
-        precio: Number(form.precio),
-        stock: Number(form.stock),
-        imagen: form.imagen || "https://placehold.co/300x300?text=Producto"
-      };
-      listaActualizada = [...productos, nuevo];
-    }
-
-    setProductos(listaActualizada);
-    guardarProductos(listaActualizada); // Guardar en localStorage
-    handleCerrarModal();
-  };
-
-  // Eliminar producto
-  const handleEliminar = (codigo) => {
-    if (window.confirm(`¿Seguro que deseas eliminar el producto ${codigo}?`)) {
-      const listaActualizada = productos.filter((item) => item.codigo !== codigo);
-      setProductos(listaActualizada);
-      guardarProductos(listaActualizada);
+    try {
+      setError("");
+      if (categoriaEditando) {
+        await actualizarCategoria(categoriaEditando.id, {
+          nombre: nombreCategoria.trim(),
+        });
+        setCategoriaEditando(null);
+      } else {
+        await crearCategoria({ nombre: nombreCategoria.trim() });
+      }
+      setNombreCategoria("");
+      await cargarDatos();
+    } catch (err) {
+      setError(err.message);
     }
   };
 
-  const formatearMoneda = (val) => `$${Number(val).toLocaleString("es-CL")}`;
+  const handleEditarCategoria = (cat) => {
+    setCategoriaEditando(cat);
+    setNombreCategoria(cat.nombre);
+  };
+
+  const handleCancelarEdicionCategoria = () => {
+    setCategoriaEditando(null);
+    setNombreCategoria("");
+  };
+
+  const handleEliminarCategoria = async (cat) => {
+    if (window.confirm(`¿Estás seguro de eliminar la categoría "${cat.nombre}"?`)) {
+      try {
+        setError("");
+        await eliminarCategoria(cat.id);
+        await cargarDatos();
+      } catch (err) {
+        setError(err.message);
+      }
+    }
+  };
+
+  if (cargando) {
+    return (
+      <Container className="py-5 text-center">
+        <Spinner animation="border" />
+      </Container>
+    );
+  }
+
+  // Normalizamos categoria para TablaInventario cruzando categoriaId
+  const productosTabla = productos.map((p) => ({
+    ...p,
+    categoria:
+      p.categoria?.nombre ||
+      categorias.find((c) => c.id === p.categoriaId)?.nombre ||
+      "Sin categoría",
+  }));
 
   return (
     <Container className="py-4">
-      <div className="d-flex justify-content-between align-items-center border-bottom pb-3 mb-4">
-        <div>
-          <h1 className="h2 text-dark mb-1">Administración de Inventario</h1>
-          <p className="text-muted mb-0">Crea, edita y elimina productos del catálogo.</p>
-        </div>
-        <Button variant="success" className="fw-bold" onClick={handleCrear}>
-          ➕ Nuevo Producto
-        </Button>
+      <div className="border-bottom pb-3 mb-4">
+        <h1 className="h2 text-dark">Panel de Administración</h1>
+        <p className="text-muted mb-0">
+          Gestiona el catálogo, precios y disponibilidad de herramientas en tiempo real.
+        </p>
       </div>
 
-      <Card className="shadow-sm border-0">
-        <Card.Body className="p-0">
-          <Table responsive hover className="align-middle mb-0">
-            <thead className="table-dark">
+      {error && <Alert variant="danger">{error}</Alert>}
+
+      <FormularioProducto
+        categorias={categorias}
+        productoEditando={productoEditando}
+        onGuardar={handleGuardarProducto}
+        onCancelarEdicion={() => setProductoEditando(null)}
+      />
+
+      <TablaInventario
+        productos={productosTabla}
+        onEditar={(prodTabla) => {
+          const original = productos.find((p) => p.id === prodTabla.id);
+          setProductoEditando(original);
+        }}
+        onEliminar={handleEliminarProducto}
+      />
+
+      {/* Sección de Gestión de Categorías */}
+      <Card className="shadow-sm border-0 mt-5">
+        <Card.Header className="bg-dark text-white fw-bold">
+          Gestión de Categorías ({categorias.length})
+        </Card.Header>
+        <Card.Body>
+          <Form onSubmit={handleGuardarCategoria} className="mb-4">
+            <Row className="g-2 align-items-end">
+              <Col md={6}>
+                <Form.Group>
+                  <Form.Label>
+                    {categoriaEditando ? "Editar Categoría" : "Nueva Categoría"}
+                  </Form.Label>
+                  <Form.Control
+                    type="text"
+                    placeholder="Ej: Herramientas Eléctricas"
+                    value={nombreCategoria}
+                    onChange={(e) => setNombreCategoria(e.target.value)}
+                    required
+                  />
+                </Form.Group>
+              </Col>
+              <Col md="auto" className="d-flex gap-2">
+                <Button
+                  type="submit"
+                  variant={categoriaEditando ? "warning" : "success"}
+                >
+                  {categoriaEditando ? "Guardar Cambios" : "Crear Categoría"}
+                </Button>
+                {categoriaEditando && (
+                  <Button variant="secondary" onClick={handleCancelarEdicionCategoria}>
+                    Cancelar
+                  </Button>
+                )}
+              </Col>
+            </Row>
+          </Form>
+
+          <Table responsive striped hover className="align-middle mb-0">
+            <thead className="table-light">
               <tr>
-                <th>SKU</th>
-                <th>Producto</th>
-                <th>Categoría</th>
-                <th className="text-end">Precio</th>
-                <th className="text-center">Stock</th>
-                <th className="text-center">Acciones</th>
+                <th>ID</th>
+                <th>Nombre</th>
+                <th className="text-end">Acciones</th>
               </tr>
             </thead>
             <tbody>
-              {productos.map((prod) => (
-                <tr key={prod.codigo}>
-                  <td className="fw-bold text-secondary">{prod.codigo}</td>
-                  <td>
-                    <div className="d-flex align-items-center gap-2">
-                      <img
-                        src={prod.imagen || "https://placehold.co/50x50?text=S/I"}
-                        alt={prod.nombre}
-                        style={{ width: "40px", height: "40px", objectFit: "contain" }}
-                        className="rounded border bg-white p-1"
-                      />
-                      <span className="fw-bold text-dark">{prod.nombre}</span>
-                    </div>
+              {categorias.length === 0 ? (
+                <tr>
+                  <td colSpan={3} className="text-center text-muted py-3">
+                    No hay categorías registradas.
                   </td>
-                  <td>
-                    <Badge bg="secondary">{prod.categoria}</Badge>
-                  </td>
-                  <td className="text-end fw-bold">{formatearMoneda(prod.precio)}</td>
-                  <td className="text-center">
-                    {prod.stock > 0 ? (
-                      <Badge bg="success">{prod.stock} un.</Badge>
-                    ) : (
-                      <Badge bg="danger">Agotado</Badge>
-                    )}
-                  </td>
-                  <td className="text-center">
-                    <div className="d-flex justify-content-center gap-2">
+                </tr>
+              ) : (
+                categorias.map((cat) => (
+                  <tr key={cat.id}>
+                    <td>{cat.id}</td>
+                    <td>{cat.nombre}</td>
+                    <td className="text-end">
                       <Button
                         variant="outline-primary"
                         size="sm"
-                        onClick={() => handleEditar(prod)}
+                        className="me-2"
+                        onClick={() => handleEditarCategoria(cat)}
                       >
-                        ✏️
+                        Editar
                       </Button>
                       <Button
                         variant="outline-danger"
                         size="sm"
-                        onClick={() => handleEliminar(prod.codigo)}
+                        onClick={() => handleEliminarCategoria(cat)}
                       >
-                        🗑️
+                        Eliminar
                       </Button>
-                    </div>
-                  </td>
-                </tr>
-              ))}
+                    </td>
+                  </tr>
+                ))
+              )}
             </tbody>
           </Table>
         </Card.Body>
       </Card>
-
-      {/* MODAL CREAR / EDITAR */}
-      <Modal show={modalAbierto} onHide={handleCerrarModal} backdrop="static" centered>
-        <Form onSubmit={handleSubmit}>
-          <Modal.Header closeButton>
-            <Modal.Title className="fw-bold">
-              {modoEdicion ? "Editar Producto" : "Nuevo Producto"}
-            </Modal.Title>
-          </Modal.Header>
-          <Modal.Body>
-            <Row className="g-3">
-              <Col xs={6}>
-                <Form.Group controlId="codigo">
-                  <Form.Label className="small fw-bold">SKU / Código</Form.Label>
-                  <Form.Control
-                    type="text"
-                    name="codigo"
-                    value={form.codigo}
-                    onChange={handleChange}
-                    disabled={modoEdicion}
-                    required
-                  />
-                </Form.Group>
-              </Col>
-              <Col xs={6}>
-                <Form.Group controlId="categoria">
-                  <Form.Label className="small fw-bold">Categoría</Form.Label>
-                  <Form.Select
-                    name="categoria"
-                    value={form.categoria}
-                    onChange={handleChange}
-                  >
-                    <option value="Herramientas Manuales">Herramientas Manuales</option>
-                    <option value="Herramientas Eléctricas">Herramientas Eléctricas</option>
-                    <option value="Materiales de Construcción">Materiales de Construcción</option>
-                    <option value="Pinturas y Acabados">Pinturas y Acabados</option>
-                  </Form.Select>
-                </Form.Group>
-              </Col>
-              <Col xs={12}>
-                <Form.Group controlId="nombre">
-                  <Form.Label className="small fw-bold">Nombre del Producto</Form.Label>
-                  <Form.Control
-                    type="text"
-                    name="nombre"
-                    value={form.nombre}
-                    onChange={handleChange}
-                    required
-                  />
-                </Form.Group>
-              </Col>
-              <Col xs={6}>
-                <Form.Group controlId="precio">
-                  <Form.Label className="small fw-bold">Precio ($)</Form.Label>
-                  <Form.Control
-                    type="number"
-                    name="precio"
-                    value={form.precio}
-                    onChange={handleChange}
-                    min="1"
-                    required
-                  />
-                </Form.Group>
-              </Col>
-              <Col xs={6}>
-                <Form.Group controlId="stock">
-                  <Form.Label className="small fw-bold">Stock</Form.Label>
-                  <Form.Control
-                    type="number"
-                    name="stock"
-                    value={form.stock}
-                    onChange={handleChange}
-                    min="0"
-                    required
-                  />
-                </Form.Group>
-              </Col>
-              <Col xs={12}>
-                <Form.Group controlId="imagen">
-                  <Form.Label className="small fw-bold">URL Imagen (Opcional)</Form.Label>
-                  <Form.Control
-                    type="text"
-                    name="imagen"
-                    placeholder="https://..."
-                    value={form.imagen}
-                    onChange={handleChange}
-                  />
-                </Form.Group>
-              </Col>
-            </Row>
-          </Modal.Body>
-          <Modal.Footer>
-            <Button variant="secondary" onClick={handleCerrarModal}>
-              Cancelar
-            </Button>
-            <Button variant="primary" type="submit">
-              {modoEdicion ? "Guardar Cambios" : "Crear Producto"}
-            </Button>
-          </Modal.Footer>
-        </Form>
-      </Modal>
     </Container>
   );
 }
-
-export default Admin;
